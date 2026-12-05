@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { KeyDef, LevelDef } from "./levels";
+import { MEGA_TREADMILL, type KeyDef, type LevelDef } from "./levels";
 import { Footprints, Trail, type TrailStyle } from "./effects";
 import { BASE_MOVE } from "./speed";
 
@@ -102,6 +102,24 @@ function makeSign(text: string): THREE.Sprite {
   return sp;
 }
 
+export type Skin = "blue" | "red" | "green" | "gold" | "black" | "rainbow";
+export type Hat = "keycap" | "crown" | "wizard" | "halo" | "headphones";
+
+export interface Cosmetics {
+  footprints: number | null; // 발자국 색 (null = 끔)
+  trail: TrailStyle | null;
+  skin: Skin;
+  hat: Hat;
+}
+
+const SKIN_COLORS: Record<Exclude<Skin, "rainbow">, number> = {
+  blue: 0x4a6cff,
+  red: 0xff4a5a,
+  green: 0x3fcf6a,
+  gold: 0xffc83a,
+  black: 0x22222e,
+};
+
 export class Game {
   readonly renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -137,6 +155,11 @@ export class Game {
   private trail: Trail;
   private footprintsOn = false;
   private trailStyle: TrailStyle | null = null;
+  private skin: Skin = "blue";
+  private accentMat!: THREE.MeshStandardMaterial;
+  private hats = new Map<Hat, THREE.Object3D>();
+  private megaTreadmill = false;
+  private levelColor = "#8ecbff";
 
   paused = true;
   private finished = false;
@@ -230,6 +253,7 @@ export class Game {
   private buildPlayer(): void {
     const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
     const accent = new THREE.MeshStandardMaterial({ color: 0x4a6cff, roughness: 0.4 });
+    this.accentMat = accent;
     const dark = new THREE.MeshStandardMaterial({ color: 0x111122 });
 
     const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.6, 6, 14), accent);
@@ -241,14 +265,72 @@ export class Game {
     const eyeR = new THREE.Mesh(eyeGeo, dark);
     eyeL.position.set(-0.11, 1.5, -0.28);
     eyeR.position.set(0.11, 1.5, -0.28);
-    // 머리 위 작은 키캡 모자
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.42), new THREE.MeshStandardMaterial({ color: 0xffd04a }));
-    cap.position.y = 1.8;
-
-    for (const part of [body, head, cap]) part.castShadow = true;
-    this.model.add(body, head, eyeL, eyeR, cap);
+    for (const part of [body, head]) part.castShadow = true;
+    this.model.add(body, head, eyeL, eyeR);
+    this.buildHats();
     this.player.add(this.model);
     this.scene.add(this.player);
+  }
+
+  private buildHats(): void {
+    const gold = new THREE.MeshStandardMaterial({ color: 0xffc83a, metalness: 0.7, roughness: 0.25 });
+    // 기본: 키캡 모자
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.42), new THREE.MeshStandardMaterial({ color: 0xffd04a }));
+    cap.position.y = 1.8;
+    // 왕관
+    const crown = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.14, 16, 1, true), gold);
+    crown.add(ring);
+    for (let i = 0; i < 5; i++) {
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.18, 6), gold);
+      const a = (i / 5) * Math.PI * 2;
+      spike.position.set(Math.cos(a) * 0.24, 0.14, Math.sin(a) * 0.24);
+      crown.add(spike);
+    }
+    crown.position.y = 1.78;
+    // 마법사 모자
+    const wizard = new THREE.Group();
+    const purple = new THREE.MeshStandardMaterial({ color: 0x6b3fd8 });
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.04, 20), purple);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.7, 16), purple);
+    cone.position.y = 0.36;
+    cone.rotation.z = 0.15;
+    wizard.add(brim, cone);
+    wizard.position.y = 1.72;
+    // 천사 고리
+    const halo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.26, 0.04, 8, 24),
+      new THREE.MeshBasicMaterial({ color: 0xfff6a0 }),
+    );
+    halo.rotation.x = Math.PI / 2;
+    halo.position.y = 2.0;
+    // 헤드폰
+    const headphones = new THREE.Group();
+    const dark = new THREE.MeshStandardMaterial({ color: 0x1a1a24 });
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.04, 8, 20, Math.PI), dark);
+    band.position.y = 1.47;
+    const cupMat = new THREE.MeshStandardMaterial({ color: 0xff4a8a });
+    for (const sx of [-1, 1]) {
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.1, 14), cupMat);
+      c.rotation.z = Math.PI / 2;
+      c.position.set(sx * 0.33, 1.45, 0);
+      headphones.add(c);
+    }
+    headphones.add(band);
+
+    const all: [Hat, THREE.Object3D][] = [
+      ["keycap", cap],
+      ["crown", crown],
+      ["wizard", wizard],
+      ["halo", halo],
+      ["headphones", headphones],
+    ];
+    for (const [id, obj] of all) {
+      obj.traverse((o) => ((o as THREE.Mesh).castShadow = true));
+      obj.visible = id === "keycap";
+      this.model.add(obj);
+      this.hats.set(id, obj);
+    }
   }
 
   loadLevel(def: LevelDef): void {
@@ -260,61 +342,9 @@ export class Game {
     this.trophy = null;
     this.belts = [];
 
-    for (const kd of def.keys) {
-      const w = kd.w ?? 2;
-      const d = kd.d ?? 2;
-      const type = kd.type ?? "normal";
-      const colors: Record<string, [string, string]> = {
-        start: ["#9aa0b5", "#1b1d2a"],
-        normal: [def.color, "#1b1d2a"],
-        checkpoint: ["#ffd84a", "#4a3300"],
-        goal: ["#46e07a", "#063015"],
-        obstacle: ["#ff5a5a", "#4a0000"],
-        treadmill: ["#2a2d3a", "#ffd04a"],
-      };
-      const [bg, fg] = colors[type];
-      const side = new THREE.MeshStandardMaterial({ color: new THREE.Color(bg).multiplyScalar(0.7), roughness: 0.55 });
-      const top = new THREE.MeshStandardMaterial({
-        map: type === "treadmill" ? beltTexture() : labelTexture(kd.label, w, d, bg, fg),
-        roughness: 0.45,
-      });
-      if (type === "obstacle") side.emissive = new THREE.Color(0x400000);
-      if (type === "goal") {
-        top.emissive = new THREE.Color(0x1f8040);
-        side.emissive = new THREE.Color(0x0f4020);
-      }
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, KEY_THICK, d), [side, side, top, side, side, side]);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      const base = new THREE.Vector3(kd.x, kd.y ?? 0, kd.z);
-      mesh.position.set(base.x, base.y - KEY_THICK / 2, base.z);
-      this.levelGroup.add(mesh);
-      this.keys.push({ def: kd, mesh, base, pos: base.clone(), delta: new THREE.Vector3(), w, d, activated: false });
-
-      if (type === "treadmill") {
-        this.belts.push(top.map!);
-        const sign = makeSign(kd.label);
-        sign.position.set(base.x, base.y + 3, base.z);
-        this.levelGroup.add(sign);
-      }
-
-      if (type === "goal") {
-        const trophy = new THREE.Group();
-        const gold = new THREE.MeshStandardMaterial({ color: 0xffc83a, metalness: 0.7, roughness: 0.25, emissive: 0x553300 });
-        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.25, 0.8, 20), gold);
-        cup.position.y = 0.9;
-        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.4, 10), gold);
-        stem.position.y = 0.3;
-        const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.12, 16), gold);
-        const handle = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.06, 8, 16), gold);
-        handle.position.y = 0.95;
-        handle.rotation.y = Math.PI / 2;
-        trophy.add(cup, stem, foot, handle);
-        trophy.position.set(base.x, base.y + 2.2, base.z);
-        this.levelGroup.add(trophy);
-        this.trophy = trophy;
-      }
-    }
+    this.levelColor = def.color;
+    for (const kd of def.keys) this.addKey(kd);
+    if (this.megaTreadmill) this.addKey(MEGA_TREADMILL);
 
     const startKey = this.keys.find((k) => k.def.type === "start") ?? this.keys[0];
     this.respawnPoint.copy(startKey.base);
@@ -323,6 +353,68 @@ export class Game {
     this.finished = false;
     this.yaw = 0;
     this.respawn();
+  }
+
+  private addKey(kd: KeyDef): void {
+    const w = kd.w ?? 2;
+    const d = kd.d ?? 2;
+    const type = kd.type ?? "normal";
+    const colors: Record<string, [string, string]> = {
+      start: ["#9aa0b5", "#1b1d2a"],
+      normal: [this.levelColor, "#1b1d2a"],
+      checkpoint: ["#ffd84a", "#4a3300"],
+      goal: ["#46e07a", "#063015"],
+      obstacle: ["#ff5a5a", "#4a0000"],
+      treadmill: ["#2a2d3a", "#ffd04a"],
+    };
+    const [bg, fg] = colors[type];
+    const side = new THREE.MeshStandardMaterial({ color: new THREE.Color(bg).multiplyScalar(0.7), roughness: 0.55 });
+    const top = new THREE.MeshStandardMaterial({
+      map: type === "treadmill" ? beltTexture() : labelTexture(kd.label, w, d, bg, fg),
+      roughness: 0.45,
+    });
+    if (type === "obstacle") side.emissive = new THREE.Color(0x400000);
+    if (type === "goal") {
+      top.emissive = new THREE.Color(0x1f8040);
+      side.emissive = new THREE.Color(0x0f4020);
+    }
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, KEY_THICK, d), [side, side, top, side, side, side]);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    const base = new THREE.Vector3(kd.x, kd.y ?? 0, kd.z);
+    mesh.position.set(base.x, base.y - KEY_THICK / 2, base.z);
+    this.levelGroup.add(mesh);
+    this.keys.push({ def: kd, mesh, base, pos: base.clone(), delta: new THREE.Vector3(), w, d, activated: false });
+
+    if (type === "treadmill") {
+      this.belts.push(top.map!);
+      const sign = makeSign(kd.label);
+      sign.position.set(base.x, base.y + 3, base.z);
+      this.levelGroup.add(sign);
+    }
+
+    if (type === "goal") {
+      const trophy = new THREE.Group();
+      const gold = new THREE.MeshStandardMaterial({ color: 0xffc83a, metalness: 0.7, roughness: 0.25, emissive: 0x553300 });
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.25, 0.8, 20), gold);
+      cup.position.y = 0.9;
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.4, 10), gold);
+      stem.position.y = 0.3;
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.12, 16), gold);
+      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.06, 8, 16), gold);
+      handle.position.y = 0.95;
+      handle.rotation.y = Math.PI / 2;
+      trophy.add(cup, stem, foot, handle);
+      trophy.position.set(base.x, base.y + 2.2, base.z);
+      this.levelGroup.add(trophy);
+      this.trophy = trophy;
+    }
+  }
+
+  /** 1Qa 런닝기구를 출발 광장에 놓는다 (상점에서 산 뒤) */
+  setMegaTreadmill(on: boolean): void {
+    this.megaTreadmill = on;
+    if (on && this.keys.length && !this.keys.some((k) => k.def === MEGA_TREADMILL)) this.addKey(MEGA_TREADMILL);
   }
 
   private respawn(): void {
@@ -348,11 +440,16 @@ export class Game {
     this.moveSpeed = s;
   }
 
-  setCosmetics(footprints: boolean, trail: TrailStyle | null): void {
-    this.footprintsOn = footprints;
-    this.trailStyle = trail;
-    if (!footprints) this.footprints.clear();
-    if (!trail) this.trail.clear();
+  setCosmetics(c: Cosmetics): void {
+    this.footprintsOn = c.footprints !== null;
+    if (c.footprints !== null) this.footprints.setColor(c.footprints);
+    else this.footprints.clear();
+    this.trailStyle = c.trail;
+    if (!c.trail) this.trail.clear();
+    this.skin = c.skin;
+    if (c.skin !== "rainbow") this.accentMat.color.setHex(SKIN_COLORS[c.skin]);
+    this.accentMat.metalness = c.skin === "gold" ? 0.6 : 0;
+    this.hats.forEach((obj, id) => (obj.visible = id === c.hat));
   }
 
   // ---------- 입력 ----------
@@ -421,6 +518,9 @@ export class Game {
   private update(dt: number): void {
     this.time += dt;
     this.tapAnim = Math.max(0, this.tapAnim - dt);
+    if (this.skin === "rainbow") this.accentMat.color.setHSL((this.time * 0.25) % 1, 0.85, 0.55);
+    const halo = this.hats.get("halo");
+    if (halo?.visible) halo.position.y = 2.0 + Math.sin(this.time * 3) * 0.05;
     for (const b of this.belts) b.offset.y = (b.offset.y - dt * 1.5) % 1;
     if (this.trophy) {
       this.trophy.rotation.y += dt * 1.5;

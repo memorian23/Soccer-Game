@@ -1,24 +1,61 @@
 import "./style.css";
-import { Game } from "./game";
-import { getLevel, LEVEL_COUNT, REWARD, TREADMILL_MULT, type LevelDef } from "./levels";
+import { Game, type Hat, type Skin } from "./game";
+import { getLevel, LEVEL_COUNT, MEGA_TREADMILL_MULT, REWARD, TREADMILL_MULT, type LevelDef } from "./levels";
 import { loadSave, writeSave, formatFull, formatShort } from "./save";
 import { clampSpeed, formatSpeed, moveSpeedFor, BASE_MOVE } from "./speed";
 import type { TrailStyle } from "./effects";
 
+type Category = "treadmill" | "footprints" | "trail" | "skin" | "hat";
+
 interface ShopItem {
   id: string;
+  cat: Category;
   name: string;
   icon: string;
   desc: string;
   price: bigint;
   trail?: TrailStyle;
+  footColor?: number;
+  skin?: Skin;
+  hat?: Hat;
 }
 
+const CATEGORIES: { id: Category; title: string; hint: string }[] = [
+  { id: "treadmill", title: "🏃 런닝기구", hint: "사면 출발 광장 오른쪽에 바로 생겨요" },
+  { id: "trail", title: "💫 꼬리", hint: "앞으로 가면 뒤에 따라 나와요 · 하나만 장착" },
+  { id: "footprints", title: "👣 발자국", hint: "걸으면 뒤에 남아요 · 하나만 장착" },
+  { id: "skin", title: "🎨 캐릭터 색", hint: "하나만 장착" },
+  { id: "hat", title: "🎩 모자", hint: "하나만 장착" },
+];
+
 const SHOP: ShopItem[] = [
-  { id: "footprints", name: "발자국", icon: "👣", desc: "걸어가면 뒤에 발자국이 남아요", price: 1n },
-  { id: "rainbow", name: "무지개 꼬리", icon: "🌈", desc: "앞으로 가면 뒤에 무지개가 따라와요", price: 1n, trail: "rainbow" },
-  { id: "fire", name: "불꽃 꼬리", icon: "🔥", desc: "앞으로 가면 뒤에 불꽃이 피어올라요", price: 1n, trail: "fire" },
-  { id: "star", name: "별가루 꼬리", icon: "✨", desc: "앞으로 가면 뒤에 반짝이 가루가 흩날려요", price: 1n, trail: "star" },
+  { id: "mega-treadmill", cat: "treadmill", name: "1Qa 런닝기구", icon: "🏃", price: 1n,
+    desc: `위에서 키를 누르면 한 번에 +${formatFull(BigInt(MEGA_TREADMILL_MULT))} (1Qa)` },
+
+  { id: "rainbow", cat: "trail", name: "무지개 꼬리", icon: "🌈", desc: "무지개가 따라와요", price: 1n, trail: "rainbow" },
+  { id: "fire", cat: "trail", name: "불꽃 꼬리", icon: "🔥", desc: "불꽃이 피어올라요", price: 1n, trail: "fire" },
+  { id: "star", cat: "trail", name: "별가루 꼬리", icon: "✨", desc: "반짝이 가루가 흩날려요", price: 1n, trail: "star" },
+  { id: "heart", cat: "trail", name: "하트 꼬리", icon: "💖", desc: "분홍 하트가 둥실 떠올라요", price: 1n, trail: "heart" },
+  { id: "lightning", cat: "trail", name: "번개 꼬리", icon: "⚡", desc: "번쩍이는 전기가 튀어요", price: 1n, trail: "lightning" },
+  { id: "snow", cat: "trail", name: "눈송이 꼬리", icon: "❄️", desc: "하얀 눈이 흩날려요", price: 1n, trail: "snow" },
+  { id: "bubble", cat: "trail", name: "비눗방울 꼬리", icon: "🫧", desc: "방울이 보글보글 올라가요", price: 1n, trail: "bubble" },
+  { id: "shadow", cat: "trail", name: "그림자 꼬리", icon: "🌑", desc: "검은 그림자가 깔려요", price: 1n, trail: "shadow" },
+
+  { id: "footprints", cat: "footprints", name: "발자국", icon: "👣", desc: "어두운 발자국", price: 1n, footColor: 0x1b1030 },
+  { id: "foot-gold", cat: "footprints", name: "황금 발자국", icon: "🟡", desc: "반짝이는 금색 발자국", price: 1n, footColor: 0xffc83a },
+  { id: "foot-neon", cat: "footprints", name: "네온 발자국", icon: "🟢", desc: "형광 초록 발자국", price: 1n, footColor: 0x39ff88 },
+  { id: "foot-pink", cat: "footprints", name: "분홍 발자국", icon: "🩷", desc: "귀여운 분홍 발자국", price: 1n, footColor: 0xff6fb5 },
+
+  { id: "skin-red", cat: "skin", name: "빨강", icon: "🔴", desc: "빨간 몸", price: 1n, skin: "red" },
+  { id: "skin-green", cat: "skin", name: "초록", icon: "🟢", desc: "초록 몸", price: 1n, skin: "green" },
+  { id: "skin-gold", cat: "skin", name: "황금", icon: "🥇", desc: "번쩍이는 금색 몸", price: 1n, skin: "gold" },
+  { id: "skin-black", cat: "skin", name: "검정", icon: "⚫", desc: "까만 몸", price: 1n, skin: "black" },
+  { id: "skin-rainbow", cat: "skin", name: "무지개", icon: "🌈", desc: "색이 계속 바뀌어요", price: 1n, skin: "rainbow" },
+
+  { id: "hat-crown", cat: "hat", name: "왕관", icon: "👑", desc: "금색 왕관", price: 1n, hat: "crown" },
+  { id: "hat-wizard", cat: "hat", name: "마법사 모자", icon: "🧙", desc: "보라색 고깔모자", price: 1n, hat: "wizard" },
+  { id: "hat-halo", cat: "hat", name: "천사 고리", icon: "😇", desc: "머리 위에 빛나는 고리", price: 1n, hat: "halo" },
+  { id: "hat-headphones", cat: "hat", name: "헤드폰", icon: "🎧", desc: "분홍 헤드폰", price: 1n, hat: "headphones" },
 ];
 
 const save = loadSave();
@@ -80,10 +117,12 @@ function refreshTrophies(): void {
 function refreshSpeed(): void {
   const mult = moveSpeedFor(save.speed) / BASE_MOVE;
   $("speedValue").textContent = formatSpeed(save.speed);
-  const onMill = game.onTreadmill() > 1;
-  $("speedNow").innerHTML = onMill
-    ? `<span class="mill">🏃 ${TREADMILL_MULT}× 런닝기구 위! 키 한 번에 +${TREADMILL_MULT}</span> · 이동 ×${mult.toFixed(2)}`
-    : `키 한 번에 +1 · 이동 ×${mult.toFixed(2)} · <span class="order">${TREADMILL_MULT}× 런닝기구 위에서 누르면 ${TREADMILL_MULT}배!</span>`;
+  const millMult = game.onTreadmill();
+  const millName = millMult >= MEGA_TREADMILL_MULT ? "1Qa" : `${TREADMILL_MULT}×`;
+  $("speedNow").innerHTML =
+    millMult > 1
+      ? `<span class="mill">🏃 ${millName} 런닝기구 위! 키 한 번에 +${formatSpeed(millMult)}</span> · 이동 ×${mult.toFixed(2)}`
+      : `키 한 번에 +1 · 이동 ×${mult.toFixed(2)} · <span class="order">런닝기구 위에서 누르면 훨씬 빨라져요!</span>`;
   game.setMoveSpeed(moveSpeedFor(save.speed));
 }
 
@@ -108,9 +147,18 @@ function tapSpeed(): void {
   popTimer = window.setTimeout(() => pop.classList.remove("show"), 400);
 }
 
+function equippedIn(cat: Category): ShopItem | undefined {
+  return SHOP.find((it) => it.cat === cat && save.equipped.includes(it.id));
+}
+
 function applyCosmetics(): void {
-  const trailItem = SHOP.find((s) => s.trail && save.equipped.includes(s.id));
-  game.setCosmetics(save.equipped.includes("footprints"), trailItem?.trail ?? null);
+  game.setCosmetics({
+    footprints: equippedIn("footprints")?.footColor ?? null,
+    trail: equippedIn("trail")?.trail ?? null,
+    skin: equippedIn("skin")?.skin ?? "blue",
+    hat: equippedIn("hat")?.hat ?? "keycap",
+  });
+  game.setMegaTreadmill(save.owned.includes("mega-treadmill"));
 }
 
 let toastTimer = 0;
@@ -142,13 +190,13 @@ window.addEventListener("keydown", (e) => {
 });
 window.addEventListener("beforeunload", persist);
 // 런닝기구에 올라가고 내려올 때 안내 문구 갱신
-let wasOnMill = false;
+let wasOnMill = 1;
 setInterval(() => {
-  const on = game.onTreadmill() > 1;
-  if (on !== wasOnMill) {
-    wasOnMill = on;
+  const m = game.onTreadmill();
+  if (m !== wasOnMill) {
+    wasOnMill = m;
     refreshSpeed();
-    if (on) toast(`🏃 ${TREADMILL_MULT}× 런닝기구! 키보드를 마구 누르세요`);
+    if (m > 1) toast(`🏃 ${m >= MEGA_TREADMILL_MULT ? "1Qa" : TREADMILL_MULT + "×"} 런닝기구! 키보드를 마구 누르세요`);
   }
 }, 150);
 
@@ -227,13 +275,20 @@ function showMenu(page?: number): void {
   document.getElementById("menuBack")?.addEventListener("click", hideOverlay);
 }
 
+let shopCat: Category = "treadmill";
+
 function showShop(back: () => void): void {
-  const items = SHOP.map((it) => {
+  const tabs = CATEGORIES.map(
+    (c) => `<button class="tab ${c.id === shopCat ? "on" : "ghost"}" data-cat="${c.id}">${c.title}</button>`,
+  ).join("");
+  const cat = CATEGORIES.find((c) => c.id === shopCat)!;
+  const items = SHOP.filter((it) => it.cat === shopCat).map((it) => {
     const owned = save.owned.includes(it.id);
     const equipped = save.equipped.includes(it.id);
     const canBuy = save.trophies >= it.price;
     let btn: string;
     if (!owned) btn = `<button data-buy="${it.id}" ${canBuy ? "" : "disabled"}>${canBuy ? "구매" : "트로피 부족"}</button>`;
+    else if (it.cat === "treadmill") btn = `<button class="on" disabled>설치됨 ✔</button>`;
     else btn = `<button data-equip="${it.id}" class="${equipped ? "on" : "ghost"}">${equipped ? "장착 중 ✔" : "장착"}</button>`;
     return `<div class="shop-item">
       <div class="icon">${it.icon}</div>
@@ -242,22 +297,32 @@ function showShop(back: () => void): void {
       ${btn}
     </div>`;
   }).join("");
+  const ownedCount = SHOP.filter((it) => save.owned.includes(it.id)).length;
   showOverlay(`
     <h2>🛒 상점</h2>
-    <p class="lead">보유 트로피: <b class="gold">${formatFull(save.trophies)} 🏆</b></p>
+    <p class="lead">보유 트로피: <b class="gold">${formatFull(save.trophies)} 🏆</b> · 아이템 ${ownedCount}/${SHOP.length}개 보유</p>
+    <div class="tabs">${tabs}</div>
+    <p class="hint">${cat.hint}</p>
     <div class="shop">${items}</div>
-    <p class="hint">꼬리 효과는 한 번에 하나만 장착돼요. 발자국은 함께 쓸 수 있어요.</p>
     <div class="actions"><button id="shopBack" class="ghost">돌아가기</button></div>
   `);
+  overlay.querySelectorAll<HTMLButtonElement>("[data-cat]").forEach((b) =>
+    b.addEventListener("click", () => {
+      shopCat = b.dataset.cat as Category;
+      showShop(back);
+    }),
+  );
   overlay.querySelectorAll<HTMLButtonElement>("[data-buy]").forEach((b) =>
     b.addEventListener("click", () => {
       const it = SHOP.find((s) => s.id === b.dataset.buy)!;
       if (save.trophies < it.price || save.owned.includes(it.id)) return;
       save.trophies -= it.price;
       save.owned.push(it.id);
-      equip(it);
+      if (it.cat === "treadmill") applyCosmetics();
+      else equip(it);
       persist();
       refreshTrophies();
+      if (it.cat === "treadmill") toast("🏃 1Qa 런닝기구가 출발 광장 오른쪽에 생겼어요!");
       showShop(back);
     }),
   );
@@ -274,9 +339,10 @@ function showShop(back: () => void): void {
   $("shopBack").addEventListener("click", back);
 }
 
+/** 같은 종류는 하나만 장착 */
 function equip(it: ShopItem): void {
-  if (it.trail) save.equipped = save.equipped.filter((id) => !SHOP.find((s) => s.id === id)?.trail);
-  if (!save.equipped.includes(it.id)) save.equipped.push(it.id);
+  save.equipped = save.equipped.filter((id) => SHOP.find((s) => s.id === id)?.cat !== it.cat);
+  save.equipped.push(it.id);
   applyCosmetics();
 }
 

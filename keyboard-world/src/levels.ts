@@ -33,6 +33,20 @@ export interface LevelDef {
 export const REWARD = 100000000000000n;
 /** 런닝기구 배수 */
 export const TREADMILL_MULT = 100;
+/** 상점에서 사는 1Qa 런닝기구 배수 (1,000,000,000,000,000) */
+export const MEGA_TREADMILL_MULT = 1e15;
+
+/** 출발 광장 오른쪽에 놓이는 1Qa 런닝기구 */
+export const MEGA_TREADMILL: KeyDef = {
+  label: "1Qa× 런닝기구",
+  x: 4.5,
+  z: 0.5,
+  y: 0.25,
+  w: 3,
+  d: 6,
+  type: "treadmill",
+  mult: MEGA_TREADMILL_MULT,
+};
 
 const TRACK_W = 7;
 const SEG = 10;

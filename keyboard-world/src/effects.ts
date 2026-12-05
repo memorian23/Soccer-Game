@@ -59,9 +59,13 @@ export class Footprints {
     this.life.fill(0);
     this.meshes.forEach((m) => (m.visible = false));
   }
+
+  setColor(color: number): void {
+    this.meshes.forEach((m) => (m.material as THREE.MeshBasicMaterial).color.setHex(color));
+  }
 }
 
-export type TrailStyle = "rainbow" | "fire" | "star";
+export type TrailStyle = "rainbow" | "fire" | "star" | "heart" | "lightning" | "snow" | "bubble" | "shadow";
 
 /** 앞으로 가면 뒤에 따라 나오는 꼬리 */
 export class Trail {
@@ -104,9 +108,27 @@ export class Trail {
       } else if (style === "fire") {
         mat.color.setHSL(0.02 + Math.random() * 0.12, 1, 0.55);
         this.vel[i].set(0, 1.2 + Math.random(), 0);
-      } else {
+      } else if (style === "star") {
         mat.color.setHSL(0.13 + Math.random() * 0.5, 0.6, 0.85);
         this.vel[i].set((Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 1.5);
+      } else if (style === "heart") {
+        mat.color.setHSL(0.93 + Math.random() * 0.05, 0.9, 0.65);
+        this.vel[i].set((Math.random() - 0.5) * 0.4, 0.8 + Math.random() * 0.6, (Math.random() - 0.5) * 0.4);
+      } else if (style === "lightning") {
+        mat.color.set(Math.random() < 0.5 ? 0xfff27a : 0x7ad8ff);
+        m.position.x += (Math.random() - 0.5) * 0.8;
+        m.position.y += (Math.random() - 0.5) * 0.8;
+        this.vel[i].set((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4);
+      } else if (style === "snow") {
+        mat.color.setHSL(0.58, 0.5, 0.92 + Math.random() * 0.08);
+        m.position.y += 0.6;
+        this.vel[i].set((Math.random() - 0.5) * 0.6, -1.2, (Math.random() - 0.5) * 0.6);
+      } else if (style === "bubble") {
+        mat.color.setHSL(0.5 + Math.random() * 0.1, 0.8, 0.7);
+        this.vel[i].set((Math.random() - 0.5) * 0.8, 1.5 + Math.random(), (Math.random() - 0.5) * 0.8);
+      } else {
+        mat.color.setHSL(0.75, 0.3, 0.08 + Math.random() * 0.08);
+        this.vel[i].set(0, -0.3, 0);
       }
     }
   }

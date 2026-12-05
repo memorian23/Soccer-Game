@@ -136,3 +136,6 @@ button.on { background: #2fbf66; }
 .pager { display: flex; gap: 6px; align-items: center; justify-content: center; flex-wrap: wrap; margin-bottom: 12px; }
 .pager span { font-weight: 700; padding: 0 6px; font-variant-numeric: tabular-nums; }
 .pager small { color: var(--muted); font-weight: 400; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-bottom: 4px; }
+.tabs .tab { padding: 6px 10px; font-size: 14px; }
+.tabs .tab.on { background: var(--accent); }
