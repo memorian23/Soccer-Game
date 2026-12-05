@@ -93,7 +93,7 @@ const every = (from: number, to: number, step: number) => {
   return r;
 };
 
-export const LEVELS: LevelDef[] = [
+const HANDMADE: LevelDef[] = [
   {
     id: 1,
     name: "첫 달리기",
@@ -156,3 +156,74 @@ export const LEVELS: LevelDef[] = [
     ),
   },
 ];
+
+// ---------- 자동 생성 레벨 (6 ~ 1005) ----------
+
+/** 전체 레벨 수: 직접 만든 5개 + 자동 생성 1000개 */
+export const LEVEL_COUNT = HANDMADE.length + 1000;
+
+const THEMES = ["Q행", "A행", "Z행", "숫자행", "F키", "방향키", "숫자패드", "특수키", "스페이스", "엔터"];
+
+/** 레벨 번호로 항상 같은 결과가 나오는 난수 */
+function rng(seed: number): () => number {
+  let a = seed * 2654435761;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function generate(id: number): LevelDef {
+  const r = rng(id);
+  const d = (id - HANDMADE.length - 1) / 999; // 0(쉬움) ~ 1(어려움)
+  const length = Math.round((100 + d * 200 + r() * 30) / 10) * 10;
+  const gap = Math.max(7, 14 - d * 7); // 장애물 간격
+  const spd = 1.4 + d * 1.8; // 움직이는 장애물 속도
+  const obstacles: Obstacle[] = [];
+  let i = 0;
+  for (let at = 12; at < length - 6; at += gap + r() * 4, i++) {
+    const roll = r();
+    const side = r() < 0.5 ? -1 : 1;
+    if (roll < 0.25) obstacles.push({ at, h: 1.1 + r() * 0.3 });
+    else if (roll < 0.4) obstacles.push({ at, w: 3.5, x: side * 1.75, h: 1.4 });
+    else if (roll < 0.65) {
+      const w = 2 + r();
+      obstacles.push({ at, w, move: { axis: "x", amp: TRACK_W / 2 - w / 2, speed: spd, phase: i } });
+    }
+    else if (roll < 0.85) obstacles.push({ at, h: 1.2, move: { axis: "y", amp: 1, speed: spd, phase: i } });
+    else {
+      // 좁은 벽 두 개가 엇갈려 움직임
+      obstacles.push({ at, w: 1.8, move: { axis: "x", amp: 2.4, speed: spd, phase: i } });
+      obstacles.push({ at: at + 3, w: 1.8, move: { axis: "x", amp: 2.4, speed: spd, phase: i + Math.PI } });
+    }
+  }
+  const segs = Math.ceil(length / SEG);
+  const checkpoints: number[] = [];
+  for (let c = 6; c < segs - 1; c += 6) checkpoints.push(c);
+  const stars = "★".repeat(1 + Math.floor(d * 4.99)) + "☆".repeat(4 - Math.floor(d * 4.99));
+  return {
+    id,
+    name: `${THEMES[id % THEMES.length]} 코스 ${id}`,
+    desc: `난이도 ${stars} · 길이 ${length}m · 장애물 ${obstacles.length}개`,
+    color: `hsl(${(id * 47) % 360}, 75%, 72%)`,
+    keys: course(length, obstacles, checkpoints),
+  };
+}
+
+const cache = new Map<number, LevelDef>();
+
+/** 1 ~ LEVEL_COUNT 번 레벨 */
+export function getLevel(id: number): LevelDef | undefined {
+  if (id < 1 || id > LEVEL_COUNT) return undefined;
+  if (id <= HANDMADE.length) return HANDMADE[id - 1];
+  let lv = cache.get(id);
+  if (!lv) {
+    lv = generate(id);
+    cache.set(id, lv);
+  }
+  return lv;
+}
+

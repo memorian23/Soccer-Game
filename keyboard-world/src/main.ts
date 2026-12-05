@@ -1,6 +1,6 @@
 import "./style.css";
 import { Game } from "./game";
-import { LEVELS, REWARD, TREADMILL_MULT, type LevelDef } from "./levels";
+import { getLevel, LEVEL_COUNT, REWARD, TREADMILL_MULT, type LevelDef } from "./levels";
 import { loadSave, writeSave, formatFull, formatShort } from "./save";
 import { clampSpeed, formatSpeed, moveSpeedFor, BASE_MOVE } from "./speed";
 import type { TrailStyle } from "./effects";
@@ -169,21 +169,46 @@ function isUnlocked(id: number): boolean {
   return id === 1 || save.cleared.includes(id - 1);
 }
 
-function showMenu(): void {
-  const cards = LEVELS.map((lv) => {
-    const unlocked = isUnlocked(lv.id);
-    const cleared = save.cleared.includes(lv.id);
-    return `<button class="level-card ${unlocked ? "" : "locked"}" data-level="${lv.id}" ${unlocked ? "" : "disabled"} style="--c:${lv.color}">
-      <span class="lv">Lv.${lv.id}</span>
+const PER_PAGE = 24;
+const PAGES = Math.ceil(LEVEL_COUNT / PER_PAGE);
+/** 아직 깨지 않은 가장 앞 레벨 */
+function frontierLevel(): number {
+  let id = 1;
+  while (id < LEVEL_COUNT && save.cleared.includes(id)) id++;
+  return id;
+}
+let menuPage = -1;
+
+function showMenu(page?: number): void {
+  if (page !== undefined) menuPage = page;
+  if (menuPage < 0) menuPage = Math.floor((frontierLevel() - 1) / PER_PAGE);
+  menuPage = Math.max(0, Math.min(PAGES - 1, menuPage));
+  const first = menuPage * PER_PAGE + 1;
+  const last = Math.min(LEVEL_COUNT, first + PER_PAGE - 1);
+  let cards = "";
+  for (let id = first; id <= last; id++) {
+    const lv = getLevel(id)!;
+    const unlocked = isUnlocked(id);
+    const cleared = save.cleared.includes(id);
+    cards += `<button class="level-card ${unlocked ? "" : "locked"}" data-level="${id}" ${unlocked ? "" : "disabled"} style="--c:${lv.color}">
+      <span class="lv">Lv.${id}</span>
       <span class="name">${lv.name}</span>
       <span class="desc">${unlocked ? lv.desc : "이전 레벨을 성공하면 열려요"}</span>
       <span class="status">${cleared ? "✅ 성공" : unlocked ? "▶ 도전" : "🔒 잠김"}</span>
     </button>`;
-  }).join("");
+  }
   showOverlay(`
     <h1>⌨️ 키보드 월드</h1>
     <p class="lead">키보드를 누를수록 빨라져요! 장애물은 점프로 넘고 <b class="enter">Enter</b> 키에 도착하면 성공!<br/>
-    성공 보상: <b class="gold">${formatFull(REWARD)} 🏆</b></p>
+    성공 보상: <b class="gold">${formatFull(REWARD)} 🏆</b> · 레벨 ${LEVEL_COUNT}개 (성공 ${save.cleared.length}개)</p>
+    <div class="pager">
+      <button id="pgFirst" class="ghost" ${menuPage === 0 ? "disabled" : ""}>⏮</button>
+      <button id="pgPrev" class="ghost" ${menuPage === 0 ? "disabled" : ""}>◀</button>
+      <span>Lv.${first} – ${last} <small>(${menuPage + 1}/${PAGES})</small></span>
+      <button id="pgNext" class="ghost" ${menuPage === PAGES - 1 ? "disabled" : ""}>▶</button>
+      <button id="pgLast" class="ghost" ${menuPage === PAGES - 1 ? "disabled" : ""}>⏭</button>
+      <button id="pgFront">도전할 레벨로</button>
+    </div>
     <div class="levels">${cards}</div>
     <div class="actions">
       <button id="menuShop">🛒 상점</button>
@@ -191,9 +216,14 @@ function showMenu(): void {
     </div>
   `);
   overlay.querySelectorAll<HTMLButtonElement>("[data-level]").forEach((b) =>
-    b.addEventListener("click", () => startLevel(LEVELS.find((l) => l.id === Number(b.dataset.level))!)),
+    b.addEventListener("click", () => startLevel(getLevel(Number(b.dataset.level))!)),
   );
-  $("menuShop").addEventListener("click", () => showShop(showMenu));
+  $("pgFirst").addEventListener("click", () => showMenu(0));
+  $("pgPrev").addEventListener("click", () => showMenu(menuPage - 1));
+  $("pgNext").addEventListener("click", () => showMenu(menuPage + 1));
+  $("pgLast").addEventListener("click", () => showMenu(PAGES - 1));
+  $("pgFront").addEventListener("click", () => showMenu(Math.floor((frontierLevel() - 1) / PER_PAGE)));
+  $("menuShop").addEventListener("click", () => showShop(() => showMenu()));
   document.getElementById("menuBack")?.addEventListener("click", hideOverlay);
 }
 
@@ -252,6 +282,7 @@ function equip(it: ShopItem): void {
 
 function startLevel(lv: LevelDef): void {
   currentLevel = lv;
+  menuPage = Math.floor((lv.id - 1) / PER_PAGE);
   game.loadLevel(lv);
   $("levelName").textContent = `Lv.${lv.id} ${lv.name}`;
   $("deaths").textContent = "떨어진 횟수 0";
@@ -264,7 +295,7 @@ function showWin(): void {
   if (!save.cleared.includes(lv.id)) save.cleared.push(lv.id);
   persist();
   refreshTrophies();
-  const next = LEVELS.find((l) => l.id === lv.id + 1);
+  const next = getLevel(lv.id + 1);
   showOverlay(`
     <h1>🎉 성공!</h1>
     <p class="lead">Lv.${lv.id} ${lv.name} 클리어 · 떨어진 횟수 ${game.deaths}</p>
@@ -280,8 +311,8 @@ function showWin(): void {
   if (next) $("winNext").addEventListener("click", () => startLevel(next));
   $("winRetry").addEventListener("click", () => startLevel(lv));
   // 상점에서 돌아오면 레벨 선택으로 (보상 중복 방지)
-  $("winShop").addEventListener("click", () => showShop(showMenu));
-  $("winMenu").addEventListener("click", showMenu);
+  $("winShop").addEventListener("click", () => showShop(() => showMenu()));
+  $("winMenu").addEventListener("click", () => showMenu());
 }
 
 game.onWin = showWin;
@@ -310,5 +341,5 @@ window.addEventListener("keydown", (e) => {
 refreshTrophies();
 refreshSpeed();
 applyCosmetics();
-game.loadLevel(LEVELS[0]);
+game.loadLevel(getLevel(1)!);
 showMenu();
