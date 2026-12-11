@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { MEGA_TREADMILL, type KeyDef, type LevelDef } from "./levels";
+import type { KeyDef, LevelDef } from "./levels";
 import { Footprints, Trail, type TrailStyle } from "./effects";
 import { BASE_MOVE } from "./speed";
 
@@ -158,7 +158,8 @@ export class Game {
   private skin: Skin = "blue";
   private accentMat!: THREE.MeshStandardMaterial;
   private hats = new Map<Hat, THREE.Object3D>();
-  private megaTreadmill = false;
+  /** 상점에서 산 추가 런닝기구들 */
+  private extraTreadmills: KeyDef[] = [];
   private levelColor = "#8ecbff";
 
   paused = true;
@@ -344,7 +345,7 @@ export class Game {
 
     this.levelColor = def.color;
     for (const kd of def.keys) this.addKey(kd);
-    if (this.megaTreadmill) this.addKey(MEGA_TREADMILL);
+    for (const t of this.extraTreadmills) this.addKey(t);
 
     const startKey = this.keys.find((k) => k.def.type === "start") ?? this.keys[0];
     this.respawnPoint.copy(startKey.base);
@@ -411,10 +412,11 @@ export class Game {
     }
   }
 
-  /** 1Qa 런닝기구를 출발 광장에 놓는다 (상점에서 산 뒤) */
-  setMegaTreadmill(on: boolean): void {
-    this.megaTreadmill = on;
-    if (on && this.keys.length && !this.keys.some((k) => k.def === MEGA_TREADMILL)) this.addKey(MEGA_TREADMILL);
+  /** 상점에서 산 런닝기구를 출발 광장에 놓는다 */
+  setExtraTreadmills(defs: KeyDef[]): void {
+    this.extraTreadmills = defs;
+    if (!this.keys.length) return;
+    for (const t of defs) if (!this.keys.some((k) => k.def === t)) this.addKey(t);
   }
 
   private respawn(): void {

@@ -48,6 +48,21 @@ export const MEGA_TREADMILL: KeyDef = {
   mult: MEGA_TREADMILL_MULT,
 };
 
+/** 상점에서 사는 1Qi 런닝기구 배수 (1,000,000,000,000,000,000) */
+export const QI_TREADMILL_MULT = 1e18;
+
+/** 출발 광장 뒤쪽 가운데에 놓이는 1Qi 런닝기구 */
+export const QI_TREADMILL: KeyDef = {
+  label: "1Qi× 런닝기구",
+  x: 0,
+  z: 3.4,
+  y: 0.25,
+  w: 4,
+  d: 2.6,
+  type: "treadmill",
+  mult: QI_TREADMILL_MULT,
+};
+
 const TRACK_W = 7;
 const SEG = 10;
 const HUB_D = 10;
