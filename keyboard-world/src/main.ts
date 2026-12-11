@@ -1,14 +1,14 @@
 import "./style.css";
 import { Game, type Hat, type Skin } from "./game";
 import {
-  getLevel, LEVEL_COUNT, MEGA_TREADMILL, MEGA_TREADMILL_MULT, QI_TREADMILL, QI_TREADMILL_MULT, REWARD, TREADMILL_MULT,
-  type KeyDef, type LevelDef,
+  getLevel, LEVEL_COUNT, REWARD,
+  type LevelDef,
 } from "./levels";
 import { loadSave, writeSave, formatFull, formatShort } from "./save";
 import { clampSpeed, formatSpeed, moveSpeedFor, BASE_MOVE } from "./speed";
 import type { TrailStyle } from "./effects";
 
-type Category = "treadmill" | "footprints" | "trail" | "skin" | "hat";
+type Category = "footprints" | "trail" | "skin" | "hat";
 
 interface ShopItem {
   id: string;
@@ -21,11 +21,9 @@ interface ShopItem {
   footColor?: number;
   skin?: Skin;
   hat?: Hat;
-  mill?: KeyDef;
 }
 
 const CATEGORIES: { id: Category; title: string; hint: string }[] = [
-  { id: "treadmill", title: "🏃 런닝기구", hint: "사면 출발 광장에 바로 생겨요 (1Qa는 오른쪽, 1Qi는 뒤쪽 가운데)" },
   { id: "trail", title: "💫 꼬리", hint: "앞으로 가면 뒤에 따라 나와요 · 하나만 장착" },
   { id: "footprints", title: "👣 발자국", hint: "걸으면 뒤에 남아요 · 하나만 장착" },
   { id: "skin", title: "🎨 캐릭터 색", hint: "하나만 장착" },
@@ -33,11 +31,6 @@ const CATEGORIES: { id: Category; title: string; hint: string }[] = [
 ];
 
 const SHOP: ShopItem[] = [
-  { id: "mega-treadmill", cat: "treadmill", name: "1Qa 런닝기구", icon: "🏃", price: 1n,
-    desc: `위에서 키를 누르면 한 번에 +${formatFull(BigInt(MEGA_TREADMILL_MULT))} (1Qa)`, mill: MEGA_TREADMILL },
-  { id: "qi-treadmill", cat: "treadmill", name: "1Qi 런닝기구", icon: "🚀", price: 1n,
-    desc: `위에서 키를 누르면 한 번에 +${formatFull(BigInt(QI_TREADMILL_MULT))} (1Qi)`, mill: QI_TREADMILL },
-
   { id: "rainbow", cat: "trail", name: "무지개 꼬리", icon: "🌈", desc: "무지개가 따라와요", price: 1n, trail: "rainbow" },
   { id: "fire", cat: "trail", name: "불꽃 꼬리", icon: "🔥", desc: "불꽃이 피어올라요", price: 1n, trail: "fire" },
   { id: "star", cat: "trail", name: "별가루 꼬리", icon: "✨", desc: "반짝이 가루가 흩날려요", price: 1n, trail: "star" },
@@ -120,19 +113,13 @@ function refreshTrophies(): void {
   el.title = `${formatFull(save.trophies)} 트로피`;
 }
 
-/** 런닝기구 배수를 이름으로 (100×, 1Qa, 1Qi) */
-function millLabel(mult: number): string {
-  return mult > TREADMILL_MULT ? formatSpeed(mult) : `${TREADMILL_MULT}×`;
-}
-
 function refreshSpeed(): void {
   const mult = moveSpeedFor(save.speed) / BASE_MOVE;
   $("speedValue").textContent = formatSpeed(save.speed);
   const millMult = game.onTreadmill();
-  const millName = millLabel(millMult);
   $("speedNow").innerHTML =
     millMult > 1
-      ? `<span class="mill">🏃 ${millName} 런닝기구 위! 키 한 번에 +${formatSpeed(millMult)}</span> · 이동 ×${mult.toFixed(2)}`
+      ? `<span class="mill">🏃 ${formatSpeed(millMult)} 런닝기구 위! 키 한 번에 +${formatSpeed(millMult)}</span> · 이동 ×${mult.toFixed(2)}`
       : `키 한 번에 +1 · 이동 ×${mult.toFixed(2)} · <span class="order">런닝기구 위에서 누르면 훨씬 빨라져요!</span>`;
   game.setMoveSpeed(moveSpeedFor(save.speed));
 }
@@ -169,7 +156,6 @@ function applyCosmetics(): void {
     skin: equippedIn("skin")?.skin ?? "blue",
     hat: equippedIn("hat")?.hat ?? "keycap",
   });
-  game.setExtraTreadmills(SHOP.filter((it) => it.mill && save.owned.includes(it.id)).map((it) => it.mill!));
 }
 
 let toastTimer = 0;
@@ -207,7 +193,7 @@ setInterval(() => {
   if (m !== wasOnMill) {
     wasOnMill = m;
     refreshSpeed();
-    if (m > 1) toast(`🏃 ${millLabel(m)} 런닝기구! 키보드를 마구 누르세요`);
+    if (m > 1) toast(`🏃 ${formatSpeed(m)} 런닝기구! 키보드를 마구 누르세요`);
   }
 }, 150);
 
@@ -286,7 +272,7 @@ function showMenu(page?: number): void {
   document.getElementById("menuBack")?.addEventListener("click", hideOverlay);
 }
 
-let shopCat: Category = "treadmill";
+let shopCat: Category = "trail";
 
 function showShop(back: () => void): void {
   const tabs = CATEGORIES.map(
@@ -299,7 +285,6 @@ function showShop(back: () => void): void {
     const canBuy = save.trophies >= it.price;
     let btn: string;
     if (!owned) btn = `<button data-buy="${it.id}" ${canBuy ? "" : "disabled"}>${canBuy ? "구매" : "트로피 부족"}</button>`;
-    else if (it.cat === "treadmill") btn = `<button class="on" disabled>설치됨 ✔</button>`;
     else btn = `<button data-equip="${it.id}" class="${equipped ? "on" : "ghost"}">${equipped ? "장착 중 ✔" : "장착"}</button>`;
     return `<div class="shop-item">
       <div class="icon">${it.icon}</div>
@@ -329,11 +314,9 @@ function showShop(back: () => void): void {
       if (save.trophies < it.price || save.owned.includes(it.id)) return;
       save.trophies -= it.price;
       save.owned.push(it.id);
-      if (it.cat === "treadmill") applyCosmetics();
-      else equip(it);
+      equip(it);
       persist();
       refreshTrophies();
-      if (it.cat === "treadmill") toast(`🏃 ${it.name}가 출발 광장에 생겼어요!`);
       showShop(back);
     }),
   );

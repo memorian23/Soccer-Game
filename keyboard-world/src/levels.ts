@@ -31,34 +31,17 @@ export interface LevelDef {
 
 /** 성공 보상 */
 export const REWARD = 100000000000000n;
-/** 런닝기구 배수 */
-export const TREADMILL_MULT = 100;
-/** 상점에서 사는 1Qa 런닝기구 배수 (1,000,000,000,000,000) */
-export const MEGA_TREADMILL_MULT = 1e15;
+/** 1Qi 런닝기구 배수 (1,000,000,000,000,000,000) */
+export const QI_TREADMILL_MULT = 1e18;
 
-/** 출발 광장 오른쪽에 놓이는 1Qa 런닝기구 */
-export const MEGA_TREADMILL: KeyDef = {
-  label: "1Qa× 런닝기구",
-  x: 4.5,
+/** 출발 광장 왼쪽에 놓이는 1Qi 런닝기구 (모든 레벨에 있음) */
+export const QI_TREADMILL: KeyDef = {
+  label: "1Qi× 런닝기구",
+  x: -4.5,
   z: 0.5,
   y: 0.25,
   w: 3,
   d: 6,
-  type: "treadmill",
-  mult: MEGA_TREADMILL_MULT,
-};
-
-/** 상점에서 사는 1Qi 런닝기구 배수 (1,000,000,000,000,000,000) */
-export const QI_TREADMILL_MULT = 1e18;
-
-/** 출발 광장 뒤쪽 가운데에 놓이는 1Qi 런닝기구 */
-export const QI_TREADMILL: KeyDef = {
-  label: "1Qi× 런닝기구",
-  x: 0,
-  z: 3.4,
-  y: 0.25,
-  w: 4,
-  d: 2.6,
   type: "treadmill",
   mult: QI_TREADMILL_MULT,
 };
@@ -80,13 +63,13 @@ interface Obstacle {
 }
 
 /**
- * 출발 광장(100× 런닝기구 포함) + 일자 달리기 길 + 장애물 + Enter 골.
+ * 출발 광장(1Qi 런닝기구 포함) + 일자 달리기 길 + 장애물 + Enter 골.
  * 길은 틈 없이 이어져 있어서 점프는 장애물을 넘을 때만 쓴다.
  */
 function course(length: number, obstacles: Obstacle[], checkpoints: number[] = []): KeyDef[] {
   const keys: KeyDef[] = [
     { label: "Esc", x: 0, z: 0, w: 14, d: HUB_D, type: "start" },
-    { label: `${TREADMILL_MULT}× 런닝기구`, x: -4.5, z: 0.5, y: 0.25, w: 3, d: 6, type: "treadmill", mult: TREADMILL_MULT },
+    QI_TREADMILL,
   ];
   const startZ = -HUB_D / 2;
   const segs = Math.ceil(length / SEG);
